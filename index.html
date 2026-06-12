@@ -14,7 +14,7 @@
   body{margin:0;font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--ink);padding:24px;}
   header{background:#15171c;color:#fff;padding:18px 28px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:10px;}
   header h1{margin:0;font-size:1.4rem;}
-  header .meta{font-size:0.9rem;opacity:0.8;}
+  header .meta{font-size:0.85rem;opacity:0.8;text-align:right;}
   .toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px;align-items:center;}
   .toolbar input, .toolbar button{padding:8px 12px;border-radius:6px;border:1px solid var(--line);font-size:0.9rem;background:#fff;}
   .toolbar button{cursor:pointer;}
@@ -26,10 +26,37 @@
   .status.ok{background:#e3f7ec;color:#1b6b3e;}
   .status.err{background:#fbe7e7;color:#a3322a;}
   .status.loading{background:#eef2f7;color:#555;}
+
+  .sync-pill{
+    display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;
+    font-size:0.78rem;font-weight:600;
+  }
+  .sync-pill.ok{background:#1b6b3e;color:#fff;}
+  .sync-pill.none{background:#555;color:#fff;}
+  .sync-pill .dot2{width:8px;height:8px;border-radius:50%;background:#fff;display:inline-block;}
+
+  /* Tabs */
+  .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px;border-bottom:2px solid var(--ink);padding-bottom:0;}
+  .tab{
+    padding:8px 14px;border:1px solid var(--line);border-bottom:none;border-radius:8px 8px 0 0;
+    background:#e9e7e2;cursor:pointer;font-size:0.85rem;font-weight:600;color:#555;
+  }
+  .tab.active{background:var(--ink);color:#fff;border-color:var(--ink);}
+
   .org-section{margin-bottom:50px;}
   .org-section h2{border-bottom:2px solid var(--ink);padding-bottom:6px;font-size:1.1rem;}
-  .tree{overflow-x:auto;padding:10px 0;}
-  ul.tree-root, ul.tree-root ul{list-style:none;margin:0;padding:0;display:flex;justify-content:center;}
+
+  .lanes{position:relative;}
+  .lane{display:flex;align-items:stretch;border-bottom:1px dashed var(--line);min-height:90px;}
+  .lane:last-child{border-bottom:none;}
+  .lane-label{
+    width:170px;flex:none;display:flex;align-items:center;
+    font-weight:700;font-size:0.78rem;color:#555;padding:8px 10px;
+    border-right:2px solid var(--line);
+  }
+  .lane-body{flex:1;overflow-x:auto;display:flex;align-items:center;}
+  ul.tree-root, ul.tree-root ul{list-style:none;margin:0;padding:0;display:flex;}
+  ul.tree-root{padding:10px;gap:24px;flex-wrap:wrap;}
   ul.tree-root ul{padding-top:30px;}
   ul.tree-root li{position:relative;padding:20px 12px 0;text-align:center;display:flex;flex-direction:column;align-items:center;}
   ul.tree-root > li{display:flex;}
@@ -43,6 +70,7 @@
   li:first-child::before, li:last-child::after{border:0;}
   li:last-child::before{border-right:2px solid var(--line);border-radius:0 5px 0 0;}
   li:first-child::after{border-radius:5px 0 0 0;}
+
   .node{position:relative;display:inline-block;min-width:140px;max-width:200px;padding:8px 10px;border-radius:8px;border:1px solid rgba(0,0,0,0.1);box-shadow:0 1px 3px rgba(0,0,0,0.08);font-size:0.8rem;line-height:1.25;background:var(--neutro);}
   .node::before{content:'';position:absolute;top:-20px;left:50%;width:2px;height:20px;background:var(--line);transform:translateX(-1px);}
   ul.tree-root > li > .node::before{display:none;}
@@ -57,20 +85,32 @@
   .highlight{outline:3px solid #1f6feb !important;}
   footer{margin-top:30px;font-size:0.75rem;color:#888;text-align:center;}
 
-  .node[contenteditable="true"]{cursor:text;outline:1px dashed transparent;}
-  .node.editmode[contenteditable="true"]:hover, .node.editmode .name[contenteditable="true"]:hover, .node.editmode .role[contenteditable="true"]:hover{outline:1px dashed #1f6feb;}
+  .node[contenteditable="true"]{cursor:text;}
+  .node.editmode{cursor:grab;}
+  .node.editmode:active{cursor:grabbing;}
+  .node.editmode .name[contenteditable="true"]:hover, .node.editmode .role[contenteditable="true"]:hover{outline:1px dashed #1f6feb;}
   .node .remove{position:absolute;top:-8px;right:-8px;width:18px;height:18px;border-radius:50%;background:#d64545;color:#fff;font-size:11px;line-height:18px;text-align:center;cursor:pointer;border:none;display:none;}
   .editmode .remove{display:block;}
   .add-child{margin-top:6px;font-size:0.7rem;background:none;border:1px dashed var(--line);border-radius:6px;padding:2px 6px;cursor:pointer;color:#555;}
   .editmode-toggle.active{background:#1f6feb;color:#fff;border-color:#1f6feb;}
+
+  .node.dragging{opacity:0.4;}
+  .lane-body.drop-target{background:rgba(31,111,235,0.08);}
+
+  .empty-state{padding:40px;text-align:center;color:#888;font-size:0.9rem;}
+  .empty-state button{margin-top:10px;padding:8px 14px;border:1px solid var(--line);border-radius:6px;background:#fff;cursor:pointer;}
 </style>
 </head>
 <body>
 
 <header>
   <h1>Organigrama Hostech</h1>
-  <div class="meta" id="lastUpdate">Conectado a Google Sheets</div>
+  <div class="meta">
+    <div id="syncPill" class="sync-pill none"><span class="dot2"></span><span id="syncText">Sin sincronizar</span></div>
+  </div>
 </header>
+
+<div class="tabs" id="tabsBar"></div>
 
 <div class="toolbar">
   <input type="text" id="searchBox" placeholder="Buscar persona o puesto...">
@@ -92,19 +132,29 @@
 <div id="orgContainer"></div>
 
 <footer>
-  Los datos viven en tu Google Sheet. "Recargar datos" trae lo último de la hoja. En modo edición puedes cambiar nombres/puestos, agregar o eliminar personas, y "Guardar cambios en Sheets" escribe todo de vuelta a la hoja.
+  Los datos viven en tu Google Sheet (una hoja por departamento). "Recargar datos" trae lo último. En modo edición puedes escribir nombres/puestos, agregar o eliminar personas, arrastrar tarjetas entre carriles para cambiar su nivel, y "Guardar cambios en Sheets" escribe todo de vuelta a la hoja correspondiente.
 </footer>
 
 <script>
-const API_URL = "https://script.google.com/macros/s/AKfycbyyo_lh8tQ0wrFG2hbM9YdXj2b_e7pvUPm7lj_2S-SHN8rqqIAJkXmj4dYnEmhnMeY6Xw/exec";
+const API_URL = "https://script.google.com/macros/s/AKfycbzL-s30jSVGMRelIILt5KS-di88A0l80wg8JS7qODvm_IPffRAOffibfGi5DdlsqYywJg/exec";
 
-const sectionTitles = {
-  "1": "Dirección General — Comercial / Operativa (Andrés Heredia)",
-  "2": "Dirección General — Transformación / Administración (Arnaud Leclerc)"
+const DEPARTMENTS = ["General","Operaciones","Administracion","Contabilidad","Grupos y Bodas","Mercadotecnia","Producto","Recursos Humanos","Transformacion","Direccion General","Comercial","Supply"];
+
+const LEVELS = ["directivo","alta","gerencial","resp","esp"];
+const LEVEL_LABELS = {
+  directivo: "Nivel Directivo",
+  alta: "Alta Gerencia",
+  gerencial: "Nivel Gerencial",
+  resp: "Responsable de área",
+  esp: "Especialistas/Ejecutivos/Agentes"
 };
 
-let rawRows = []; // flat rows as loaded from sheet
+const SYNC_KEY = "hostech_last_sync";
+
+let allData = {}; // { departamento: [rows] }
+let activeDept = "General";
 let editMode = false;
+let draggedNode = null;
 
 function setStatus(msg, type){
   const box = document.getElementById("statusBox");
@@ -112,21 +162,50 @@ function setStatus(msg, type){
   box.className = "status " + type;
 }
 
+function updateSyncPill(){
+  const pill = document.getElementById("syncPill");
+  const text = document.getElementById("syncText");
+  const last = localStorage.getItem(SYNC_KEY);
+  if(!last){
+    pill.className = "sync-pill none";
+    text.textContent = "Sin sincronizar aún";
+    return;
+  }
+  const d = new Date(last);
+  pill.className = "sync-pill ok";
+  text.textContent = "Última sincronización: " + d.toLocaleString();
+}
+
+function renderTabs(){
+  const bar = document.getElementById("tabsBar");
+  bar.innerHTML = "";
+  DEPARTMENTS.forEach(dep => {
+    const tab = document.createElement("div");
+    tab.className = "tab" + (dep === activeDept ? " active" : "");
+    tab.textContent = dep;
+    tab.onclick = () => { activeDept = dep; renderTabs(); renderAll(); };
+    bar.appendChild(tab);
+  });
+}
+
 async function loadFromSheet(){
   setStatus("Cargando datos desde Google Sheets...", "loading");
   try{
     const res = await fetch(API_URL + "?cb=" + Date.now());
     if(!res.ok) throw new Error("HTTP " + res.status);
-    rawRows = await res.json();
-    // normalize keys/types
-    rawRows = rawRows.map(r => ({
-      section: String(r.section ?? "1").trim(),
-      id: String(r.id ?? "").trim(),
-      parent_id: String(r.parent_id ?? "").trim(),
-      name: String(r.name ?? "").trim(),
-      role: String(r.role ?? "").trim(),
-      level: String(r.level ?? "neutro").trim()
-    })).filter(r => r.id !== "");
+    const json = await res.json();
+    allData = {};
+    DEPARTMENTS.forEach(dep => {
+      const rows = (json[dep] || []).map(r => ({
+        id: String(r.id ?? "").trim(),
+        parent_id: String(r.parent_id ?? "").trim(),
+        name: String(r.name ?? "").trim(),
+        role: String(r.role ?? "").trim(),
+        level: String(r.level ?? "esp").trim()
+      })).filter(r => r.id !== "");
+      allData[dep] = rows;
+    });
+    renderTabs();
     renderAll();
     setStatus("Datos cargados ✓ — " + new Date().toLocaleString(), "ok");
   }catch(err){
@@ -139,11 +218,13 @@ async function saveToSheet(){
   try{
     const res = await fetch(API_URL, {
       method: "POST",
-      body: JSON.stringify(rawRows)
+      body: JSON.stringify(allData)
     });
     const data = await res.json();
     if(data.status === "ok"){
-      setStatus("Cambios guardados en Google Sheets ✓ — " + new Date().toLocaleString(), "ok");
+      localStorage.setItem(SYNC_KEY, new Date().toISOString());
+      updateSyncPill();
+      setStatus("Cambios guardados en Google Sheets ✓", "ok");
     } else {
       throw new Error(JSON.stringify(data));
     }
@@ -152,95 +233,149 @@ async function saveToSheet(){
   }
 }
 
-function buildTree(){
-  const bySection = {};
-  rawRows.forEach(r => {
-    const sec = r.section || "1";
-    if(!bySection[sec]) bySection[sec] = [];
-    bySection[sec].push(r);
-  });
-
-  const sections = [];
-  Object.keys(bySection).sort().forEach(sec => {
-    const items = bySection[sec];
-    const byId = {};
-    items.forEach(r => { byId[r.id] = { ...r, children: [] }; });
-    let root = null;
-    items.forEach(r => {
-      if(!r.parent_id){ root = byId[r.id]; }
-      else if(byId[r.parent_id]){ byId[r.parent_id].children.push(byId[r.id]); }
-    });
-    if(root) sections.push({ section: sec, title: sectionTitles[sec] || ("Sección " + sec), root });
-  });
-  return sections;
+function getByIdMap(rows){
+  const byId = {};
+  rows.forEach(r => byId[r.id] = r);
+  return byId;
 }
 
-function renderAll(){
-  const sections = buildTree();
-  const container = document.getElementById("orgContainer");
-  container.innerHTML = "";
-  sections.forEach(section => {
-    const wrap = document.createElement("div");
-    wrap.className = "org-section";
-    const h2 = document.createElement("h2");
-    h2.textContent = section.title;
-    wrap.appendChild(h2);
-
-    const treeDiv = document.createElement("div");
-    treeDiv.className = "tree";
-    const ul = document.createElement("ul");
-    ul.className = "tree-root";
-    ul.appendChild(buildNode(section.root, section.section));
-    treeDiv.appendChild(ul);
-    wrap.appendChild(treeDiv);
-    container.appendChild(wrap);
-  });
-}
-
-function findRow(id, section){
-  return rawRows.find(r => r.id === id && r.section === section);
-}
-
-function nextId(section){
-  const ids = rawRows.filter(r => r.section === section).map(r => parseInt(r.id)).filter(n => !isNaN(n));
+function nextId(rows){
+  const ids = rows.map(r => parseInt(r.id)).filter(n => !isNaN(n));
   return String((ids.length ? Math.max(...ids) : 0) + 1);
 }
 
-function buildNode(nodeData, section){
+function getTopNodesForLevel(rows, byId, level){
+  const result = [];
+  rows.forEach(r => {
+    if(r.level !== level) return;
+    const parent = r.parent_id ? byId[r.parent_id] : null;
+    if(!parent || parent.level !== level) result.push(r);
+  });
+  return result;
+}
+
+function renderAll(){
+  const container = document.getElementById("orgContainer");
+  container.innerHTML = "";
+  const rows = allData[activeDept] || [];
+
+  const wrap = document.createElement("div");
+  wrap.className = "org-section";
+  const h2 = document.createElement("h2");
+  h2.textContent = activeDept;
+  wrap.appendChild(h2);
+
+  if(rows.length === 0){
+    const empty = document.createElement("div");
+    empty.className = "empty-state";
+    empty.innerHTML = "Este departamento no tiene datos todavía.";
+    if(editMode){
+      const btn = document.createElement("button");
+      btn.textContent = "+ Agregar primera persona (Director / Gerente)";
+      btn.onclick = () => {
+        rows.push({ id:"1", parent_id:"", name:"Nuevo puesto", role:"", level:"directivo" });
+        renderAll();
+      };
+      empty.appendChild(document.createElement("br"));
+      empty.appendChild(btn);
+    } else {
+      empty.innerHTML += "<br>Activa el modo edición para empezar a agregar personas.";
+    }
+    wrap.appendChild(empty);
+    container.appendChild(wrap);
+    return;
+  }
+
+  const byId = getByIdMap(rows);
+
+  const lanesDiv = document.createElement("div");
+  lanesDiv.className = "lanes";
+
+  LEVELS.forEach(level => {
+    const lane = document.createElement("div");
+    lane.className = "lane";
+
+    const label = document.createElement("div");
+    label.className = "lane-label";
+    label.textContent = LEVEL_LABELS[level];
+    lane.appendChild(label);
+
+    const body = document.createElement("div");
+    body.className = "lane-body";
+    body.dataset.level = level;
+
+    const ul = document.createElement("ul");
+    ul.className = "tree-root";
+
+    const topNodes = getTopNodesForLevel(rows, byId, level);
+    topNodes.forEach(n => ul.appendChild(buildNode(n, rows, byId)));
+
+    body.appendChild(ul);
+
+    body.addEventListener("dragover", (e) => {
+      if(!editMode) return;
+      e.preventDefault();
+      body.classList.add("drop-target");
+    });
+    body.addEventListener("dragleave", () => body.classList.remove("drop-target"));
+    body.addEventListener("drop", (e) => {
+      if(!editMode) return;
+      e.preventDefault();
+      body.classList.remove("drop-target");
+      if(draggedNode){
+        const row = byId[draggedNode.id];
+        if(row && row.parent_id){
+          row.level = level;
+          renderAll();
+        }
+      }
+      draggedNode = null;
+    });
+
+    lane.appendChild(body);
+    lanesDiv.appendChild(lane);
+  });
+
+  wrap.appendChild(lanesDiv);
+  container.appendChild(wrap);
+}
+
+function buildNode(rowData, rows, byId){
   const li = document.createElement("li");
   const div = document.createElement("div");
-  div.className = "node lvl-" + (nodeData.level || "neutro") + (editMode ? " editmode" : "");
+  div.className = "node lvl-" + (rowData.level || "neutro") + (editMode ? " editmode" : "");
+  div.draggable = editMode && !!rowData.parent_id;
+
+  div.addEventListener("dragstart", () => {
+    draggedNode = { id: rowData.id };
+    div.classList.add("dragging");
+  });
+  div.addEventListener("dragend", () => div.classList.remove("dragging"));
 
   const nameEl = document.createElement("span");
   nameEl.className = "name";
-  nameEl.textContent = nodeData.name;
+  nameEl.textContent = rowData.name;
   nameEl.contentEditable = editMode;
-  nameEl.addEventListener("blur", () => {
-    const row = findRow(nodeData.id, section);
-    if(row) row.name = nameEl.textContent.trim();
-  });
+  nameEl.addEventListener("blur", () => { rowData.name = nameEl.textContent.trim(); });
 
   const roleEl = document.createElement("span");
   roleEl.className = "role";
-  roleEl.textContent = nodeData.role || "";
+  roleEl.textContent = rowData.role || "";
   roleEl.contentEditable = editMode;
-  roleEl.addEventListener("blur", () => {
-    const row = findRow(nodeData.id, section);
-    if(row) row.role = roleEl.textContent.trim();
-  });
+  roleEl.addEventListener("blur", () => { rowData.role = roleEl.textContent.trim(); });
 
   div.appendChild(nameEl);
   div.appendChild(roleEl);
 
-  if(editMode){
+  if(editMode && rowData.parent_id){
     const removeBtn = document.createElement("button");
     removeBtn.className = "remove";
     removeBtn.textContent = "×";
     removeBtn.title = "Eliminar y sus subordinados";
     removeBtn.onclick = (e) => {
       e.stopPropagation();
-      if(confirm("¿Eliminar a '" + nodeData.name + "' y todos sus subordinados?")){
-        removeWithChildren(nodeData.id, section);
+      if(confirm("¿Eliminar a '" + rowData.name + "' y todos sus subordinados?")){
+        removeWithChildren(rowData.id, rows);
         renderAll();
       }
     };
@@ -255,32 +390,28 @@ function buildNode(nodeData, section){
     addBtn.textContent = "+ subordinado";
     addBtn.onclick = (e) => {
       e.stopPropagation();
-      const newId = nextId(section);
-      rawRows.push({
-        section: section, id: newId, parent_id: nodeData.id,
-        name: "Nuevo puesto", role: "", level: "esp"
-      });
+      const newId = nextId(rows);
+      const nextLevel = LEVELS[Math.min(LEVELS.indexOf(rowData.level) + 1, LEVELS.length - 1)];
+      rows.push({ id:newId, parent_id:rowData.id, name:"Nuevo puesto", role:"", level:nextLevel });
       renderAll();
     };
     li.appendChild(addBtn);
   }
 
-  const children = rawRows.filter(r => r.parent_id === nodeData.id && r.section === section);
+  const children = rows.filter(r => r.parent_id === rowData.id && r.level === rowData.level);
   if(children.length){
     const ul = document.createElement("ul");
-    children.forEach(child => {
-      const childTree = { ...child, children: [] };
-      ul.appendChild(buildNode(childTree, section));
-    });
+    children.forEach(child => ul.appendChild(buildNode(child, rows, byId)));
     li.appendChild(ul);
   }
   return li;
 }
 
-function removeWithChildren(id, section){
-  const children = rawRows.filter(r => r.parent_id === id && r.section === section);
-  children.forEach(c => removeWithChildren(c.id, section));
-  rawRows = rawRows.filter(r => !(r.id === id && r.section === section));
+function removeWithChildren(id, rows){
+  const children = rows.filter(r => r.parent_id === id);
+  children.forEach(c => removeWithChildren(c.id, rows));
+  const idx = rows.findIndex(r => r.id === id);
+  if(idx > -1) rows.splice(idx, 1);
 }
 
 function toggleEdit(){
@@ -308,6 +439,8 @@ document.getElementById("searchBox").addEventListener("input", function(e){
   });
 });
 
+updateSyncPill();
+renderTabs();
 loadFromSheet();
 </script>
 </body>
