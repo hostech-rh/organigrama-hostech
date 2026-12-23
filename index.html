@@ -99,6 +99,14 @@
 
   .empty-state{padding:40px;text-align:center;color:#888;font-size:0.9rem;}
   .empty-state button{margin-top:10px;padding:8px 14px;border:1px solid var(--line);border-radius:6px;background:#fff;cursor:pointer;}
+
+  .gate{max-width:380px;margin:80px auto;padding:36px 28px;background:#fff;border:1px solid var(--line);border-radius:14px;text-align:center;}
+  .gate h2{margin:0 0 8px;font-size:1.2rem;}
+  .gate p{margin:0 0 20px;color:#666;font-size:0.9rem;line-height:1.5;}
+  .gate .gate-error{margin:16px 0 0;color:#b3261e;}
+  .gate .gate-error:empty{display:none;}
+  #googleBtn{display:flex;justify-content:center;min-height:44px;}
+  [hidden]{display:none !important;}
 </style>
 </head>
 <body>
@@ -109,6 +117,15 @@
     <div id="syncPill" class="sync-pill none"><span class="dot2"></span><span id="syncText">Sin sincronizar</span></div>
   </div>
 </header>
+
+<div id="gate" class="gate">
+  <h2>Entra con tu cuenta de Hostech</h2>
+  <p>El organigrama solo está disponible para correos @hostech.com.mx.</p>
+  <div id="googleBtn"></div>
+  <p id="gateError" class="gate-error" role="alert"></p>
+</div>
+
+<div id="app" hidden>
 
 <div class="tabs" id="tabsBar"></div>
 
@@ -134,9 +151,15 @@
 <footer>
   Los datos viven en tu Google Sheet (una hoja por departamento). "Recargar datos" trae lo último. En modo edición puedes escribir nombres/puestos, agregar o eliminar personas, arrastrar tarjetas entre carriles para cambiar su nivel, y "Guardar cambios en Sheets" escribe todo de vuelta a la hoja correspondiente.
 </footer>
+</div>
 
 <script>
 const API_URL = "https://script.google.com/macros/s/AKfycbzL-s30jSVGMRelIILt5KS-di88A0l80wg8JS7qODvm_IPffRAOffibfGi5DdlsqYywJg/exec";
+
+// Acceso con cuenta de Google. Quién puede ver y quién puede editar lo decide
+// el Apps Script "Organigrama API", no esta página.
+const GOOGLE_CLIENT_ID = "504943309492-6o8t442avqc27erqpt37ro2spt1ec0uu.apps.googleusercontent.com";
+const SESSION_KEY = "hostech_id_token";
 
 const DEPARTMENTS = ["General","Operaciones","Administracion","Contabilidad","Grupos y Bodas","Mercadotecnia","Producto","Recursos Humanos","Transformacion","Direccion General","Comercial","Supply"];
 
@@ -155,11 +178,71 @@ let allData = {}; // { departamento: [rows] }
 let activeDept = "General";
 let editMode = false;
 let draggedNode = null;
+let sessionToken = null;
 
 function setStatus(msg, type){
   const box = document.getElementById("statusBox");
   box.textContent = msg;
   box.className = "status " + type;
+}
+
+function readSavedToken(){
+  try{
+    const token = sessionStorage.getItem(SESSION_KEY);
+    if(!token) return null;
+    const info = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return info.exp * 1000 > Date.now() + 60000 ? token : null;
+  }catch(err){ return null; }
+}
+
+function forgetToken(){
+  try{ sessionStorage.removeItem(SESSION_KEY); }catch(err){}
+}
+
+function showGate(msg){
+  document.getElementById("app").hidden = true;
+  document.getElementById("gate").hidden = false;
+  document.getElementById("gateError").textContent = msg || "";
+}
+
+function onGoogleSignIn(response){
+  try{ sessionStorage.setItem(SESSION_KEY, response.credential); }catch(err){}
+  sessionToken = response.credential;
+  // Si la sesión venció a media edición, se conservan los cambios sin guardar.
+  if(editMode){
+    document.getElementById("gate").hidden = true;
+    document.getElementById("app").hidden = false;
+    setStatus("Sesión renovada. Vuelve a presionar Guardar cambios.", "ok");
+    return;
+  }
+  loadFromSheet();
+}
+
+// La librería de Google llama a esta función cuando termina de cargar.
+function initGoogleSignIn(){
+  google.accounts.id.initialize({
+    client_id: GOOGLE_CLIENT_ID,
+    callback: onGoogleSignIn,
+    hd: "hostech.com.mx"
+  });
+  google.accounts.id.renderButton(document.getElementById("googleBtn"), {
+    theme: "outline", size: "large", text: "signin_with", locale: "es"
+  });
+}
+
+// Devuelve true si el servidor rechazó la sesión; en ese caso ya mostró el acceso.
+function handleAccessError(json){
+  if(json.error === "sesion"){
+    forgetToken();
+    showGate("Tu sesión terminó. Vuelve a entrar con tu cuenta.");
+    return true;
+  }
+  if(json.error === "no_autorizado"){
+    forgetToken();
+    showGate("La cuenta " + (json.email || "") + " no tiene acceso. Usa tu correo de Hostech.");
+    return true;
+  }
+  return false;
 }
 
 function updateSyncPill(){
@@ -191,9 +274,14 @@ function renderTabs(){
 async function loadFromSheet(){
   setStatus("Cargando datos desde Google Sheets...", "loading");
   try{
-    const res = await fetch(API_URL + "?cb=" + Date.now());
+    const res = await fetch(API_URL + "?cb=" + Date.now() + "&id_token=" + encodeURIComponent(sessionToken));
     if(!res.ok) throw new Error("HTTP " + res.status);
     const json = await res.json();
+    if(handleAccessError(json)) return;
+    if(json.error) throw new Error(json.error);
+    document.getElementById("gate").hidden = true;
+    document.getElementById("app").hidden = false;
+    document.getElementById("editBtn").hidden = json._puede_editar === false;
     allData = {};
     DEPARTMENTS.forEach(dep => {
       const rows = (json[dep] || []).map(r => ({
@@ -209,6 +297,7 @@ async function loadFromSheet(){
     renderAll();
     setStatus("Datos cargados ✓ — " + new Date().toLocaleString(), "ok");
   }catch(err){
+    document.getElementById("gateError").textContent = "No se pudo cargar el organigrama. Intenta de nuevo.";
     setStatus("Error al cargar: " + err.message, "err");
   }
 }
@@ -218,9 +307,14 @@ async function saveToSheet(){
   try{
     const res = await fetch(API_URL, {
       method: "POST",
-      body: JSON.stringify(allData)
+      body: JSON.stringify(Object.assign({}, allData, { id_token: sessionToken }))
     });
     const data = await res.json();
+    if(handleAccessError(data)) return;
+    if(data.error === "solo_lectura"){
+      setStatus("Tu cuenta puede ver el organigrama, pero no modificarlo.", "err");
+      return;
+    }
     if(data.status === "ok"){
       localStorage.setItem(SYNC_KEY, new Date().toISOString());
       updateSyncPill();
@@ -441,7 +535,9 @@ document.getElementById("searchBox").addEventListener("input", function(e){
 
 updateSyncPill();
 renderTabs();
-loadFromSheet();
+sessionToken = readSavedToken();
+if(sessionToken) loadFromSheet();
 </script>
+<script src="https://accounts.google.com/gsi/client" async defer onload="initGoogleSignIn()"></script>
 </body>
 </html>
